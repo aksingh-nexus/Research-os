@@ -1,0 +1,315 @@
+.evidencePanel {
+  width: 380px;
+  background-color: var(--primary);
+  border-left: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.evidencePanelEmpty {
+  width: 0px;
+  display: none;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--primary);
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111;
+}
+
+.closeBtn {
+  font-size: 20px;
+  color: #888;
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  color: #111;
+}
+
+.scrollContent {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.section {
+  margin-bottom: 24px;
+  background-color: #fafafa;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+.sectionAlert {
+  margin-bottom: 24px;
+  background-color: white;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid #e0e0e0;
+}
+
+.sectionTitle {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #888;
+  margin-bottom: 12px;
+}
+
+/* 1. Claim Overview */
+.claimOverview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.statusBadgeHigh {
+  align-self: flex-start;
+  background-color: #e6f7ef;
+  color: #008a52; /* restored green */
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.claimText {
+  font-size: 15px;
+  color: #222;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* 2. Source Docs */
+.sourceDoc {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.sourceDoc:last-child {
+  border-bottom: none;
+}
+
+.docInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.docName {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+}
+
+.docPage {
+  font-size: 11px;
+  color: #888;
+}
+
+.score {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tertiary); /* replaced green with orange */
+}
+
+/* 3. Chunks */
+.chunk {
+  background-color: #f9f9f9;
+  padding: 12px;
+  border-radius: 6px;
+  border-left: 3px solid #111; /* changed to black */
+}
+
+.chunkText {
+  font-size: 13px;
+  color: #444;
+  line-height: 1.6;
+  margin-bottom: 8px;
+}
+
+.highlight {
+  background-color: #e0e0e0; /* changed to neutral gray */
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+.chunkMeta {
+  font-size: 11px;
+  color: #888;
+}
+
+/* 4. Confidence */
+.confidenceChart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chartBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.barLabel {
+  width: 90px;
+  font-size: 12px;
+  color: #555;
+}
+
+.barTrackWrapper {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 24px;
+}
+
+.barTrack {
+  width: 100%;
+  height: 8px;
+  background-color: #f5f5f5;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  background-color: #222;
+}
+
+.barThumb {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  background-color: white;
+  border: 3px solid #222;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px rgba(34, 34, 34, 0.15);
+}
+
+.barValue {
+  width: 30px;
+  font-size: 12px;
+  color: #333;
+  text-align: right;
+  font-weight: 500;
+}
+
+/* 5. Explanation */
+.explanation {
+  font-size: 13px;
+  color: #555;
+  line-height: 1.5;
+}
+
+/* 6. Alert */
+.alertHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.alertIcon {
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  color: #333;
+}
+
+.alertTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+}
+
+.alertText {
+  font-size: 13px;
+  color: #555;
+  line-height: 1.5;
+}
+
+/* 7. Pipeline */
+.pipeline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pipelineStep {
+  background-color: #f0f0f0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #444;
+}
+
+.pipelineArrow {
+  font-size: 12px;
+  color: #aaa;
+}
+
+/* 8. Team Review */
+.reviewBox {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reviewComment {
+  font-size: 13px;
+  color: #444;
+  background-color: #f5f5f5;
+  padding: 10px;
+  border-radius: 6px;
+}
+
+.statusSelector {
+  display: flex;
+  gap: 8px;
+}
+
+.select {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.submitReviewBtn {
+  background-color: var(--tertiary); /* orange */
+  color: white;
+  padding: 6px 16px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: opacity 0.2s;
+  cursor: pointer;
+  border: none;
+}
+
+.submitReviewBtn:hover {
+  opacity: 0.9;
+}

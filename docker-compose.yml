@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: prooflayer
+      POSTGRES_PASSWORD: prooflayer
+      POSTGRES_DB: prooflayer
+    ports:
+      - "5432:5432"
+    volumes:
+      - prooflayer_pg:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - prooflayer_redis:/data
+
+volumes:
+  prooflayer_pg:
+  prooflayer_redis:

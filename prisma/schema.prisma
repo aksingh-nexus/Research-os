@@ -1,0 +1,413 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+enum WorkspaceRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum ClaimStatus {
+  UNREVIEWED
+  VERIFIED
+  WEAK_EVIDENCE
+  CONTRADICTED
+}
+
+enum ConfidenceLevel {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum RetrievalStepType {
+  QUERY_REWRITE
+  VECTOR_SEARCH
+  RERANKING
+  EVIDENCE_SELECTION
+  ANSWER_GENERATION
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+  DELETED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String?
+  imageUrl     String?
+  isDisabled   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships   WorkspaceMember[]
+  workspaces    Workspace[]       @relation("WorkspaceCreator")
+  chats         Chat[]            @relation("UserChats")
+  documents     Document[]
+  claimComments ClaimComment[]
+  claimEvents   ClaimStatusEvent[]
+}
+
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String?  @unique
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy     User              @relation("WorkspaceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  members       WorkspaceMember[]
+  chats         Chat[]
+  documents     Document[]
+  messages      Message[]
+  chunks        DocumentChunk[]
+  retrievalRuns RetrievalRun[]
+  steps         RetrievalStep[]
+  retrieved     RetrievedChunk[]
+  researchCards ResearchCard[]
+  claims        Claim[]
+  citations     Citation[]
+  authorities   SourceAuthority[]
+  comments      ClaimComment[]
+  statusEvents  ClaimStatusEvent[]
+
+  @@index([createdById, createdAt])
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(VIEWER)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@index([workspaceId, role])
+}
+
+model Chat {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  createdById    String
+  title          String?
+  lastActivityAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy     User           @relation("UserChats", fields: [createdById], references: [id], onDelete: Restrict)
+  messages      Message[]
+  retrievalRuns RetrievalRun[]
+  researchCards ResearchCard[]
+
+  @@index([workspaceId, lastActivityAt])
+  @@index([createdById, createdAt])
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  workspaceId    String
+  chatId         String
+  role           MessageRole
+  content        String      @default("")
+  isStreaming    Boolean     @default(false)
+  researchCardId String?     @unique
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chat         Chat          @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  researchCard ResearchCard? @relation(fields: [researchCardId], references: [id], onDelete: SetNull)
+
+  @@index([chatId, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+model Document {
+  id                     String         @id @default(cuid())
+  workspaceId            String
+  uploadedById           String
+  title                  String
+  sourceType             String?
+  status                 DocumentStatus @default(UPLOADED)
+  objectKey              String         @unique
+  mimeType               String
+  sizeBytes              BigInt
+  checksumSha256         String?
+  extractedTextObjectKey String?
+  pageCount              Int?
+  errorMessage           String?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  uploadedBy      User             @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  chunks          DocumentChunk[]
+  citations       Citation[]
+  retrievedChunks RetrievedChunk[]
+
+  @@index([workspaceId, status, createdAt])
+  @@index([uploadedById, createdAt])
+}
+
+model DocumentChunk {
+  id              String                      @id @default(cuid())
+  workspaceId     String
+  documentId      String
+  pageStart       Int?
+  pageEnd         Int?
+  charStart       Int?
+  charEnd         Int?
+  sectionTitle    String?
+  tokenCount      Int?
+  chunkIndex      Int
+  overlapWithPrev Int?
+  text            String
+  embedding       Unsupported("vector(1536)")?
+  language        String?
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  document    Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  retrievedIn RetrievedChunk[]
+  citations   Citation[]
+
+  @@unique([documentId, chunkIndex])
+  @@index([workspaceId, documentId])
+}
+
+model RetrievalRun {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  chatId         String
+  userMessageId  String?
+  model          String
+  embeddingModel String
+  originalQuery  String
+  rewrittenQuery String?
+  topK           Int
+  reranked       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chat         Chat             @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  steps        RetrievalStep[]
+  retrieved    RetrievedChunk[]
+  researchCard ResearchCard?
+  claims       Claim[]
+
+  @@index([workspaceId, createdAt])
+  @@index([chatId, createdAt])
+}
+
+model RetrievalStep {
+  id             String            @id @default(cuid())
+  workspaceId    String
+  retrievalRunId String
+  type           RetrievalStepType
+  stepIndex      Int
+  input          Json?
+  output         Json?
+  metrics        Json?
+  startedAt      DateTime          @default(now())
+  finishedAt     DateTime?
+  createdAt      DateTime          @default(now())
+
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  retrievalRun RetrievalRun @relation(fields: [retrievalRunId], references: [id], onDelete: Cascade)
+
+  @@unique([retrievalRunId, stepIndex])
+  @@index([retrievalRunId, type])
+}
+
+model RetrievedChunk {
+  id                   String   @id @default(cuid())
+  workspaceId          String
+  retrievalRunId       String
+  documentId           String
+  chunkId              String
+  vectorRank           Int?
+  rerankRank           Int?
+  similarity           Float?
+  rerankScore          Float?
+  selectedAsEvidence   Boolean  @default(false)
+  highlight            Json?
+  createdAt            DateTime @default(now())
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  retrievalRun RetrievalRun  @relation(fields: [retrievalRunId], references: [id], onDelete: Cascade)
+  document     Document      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunk        DocumentChunk @relation(fields: [chunkId], references: [id], onDelete: Cascade)
+  citations    Citation[]
+
+  @@index([retrievalRunId, selectedAsEvidence])
+  @@index([workspaceId, retrievalRunId])
+  @@index([chunkId])
+}
+
+model ResearchCard {
+  id                 String          @id @default(cuid())
+  workspaceId        String
+  chatId             String
+  retrievalRunId     String          @unique
+  answer             String
+  confidenceScore    Float
+  confidenceLevel    ConfidenceLevel
+  claimsCount        Int             @default(0)
+  contradictionCount Int             @default(0)
+  sourceCount        Int             @default(0)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chat         Chat         @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  retrievalRun RetrievalRun @relation(fields: [retrievalRunId], references: [id], onDelete: Cascade)
+  message      Message?
+  claims       Claim[]
+  citations    Citation[]
+
+  @@index([workspaceId, createdAt])
+  @@index([chatId, createdAt])
+}
+
+model Claim {
+  id                       String      @id @default(cuid())
+  workspaceId              String
+  researchCardId           String
+  retrievalRunId           String
+  text                     String
+  confidence               Float
+  status                   ClaimStatus @default(UNREVIEWED)
+  contradictionExists      Boolean     @default(false)
+  contradictionExplanation String?
+  whySelected              String?
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+
+  workspace       Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  researchCard    ResearchCard          @relation(fields: [researchCardId], references: [id], onDelete: Cascade)
+  retrievalRun    RetrievalRun          @relation(fields: [retrievalRunId], references: [id], onDelete: Cascade)
+  citations       Citation[]
+  comments        ClaimComment[]
+  statusEvents    ClaimStatusEvent[]
+  inspectionCache ClaimInspectionCache?
+
+  @@index([workspaceId, status, updatedAt])
+  @@index([researchCardId])
+  @@index([retrievalRunId])
+}
+
+model Citation {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  researchCardId   String
+  claimId          String?
+  retrievedChunkId String?
+  documentId       String
+  chunkId          String
+  quote            String?
+  charStart        Int?
+  charEnd          Int?
+  pageNumber       Int?
+  label            String?
+  createdAt        DateTime @default(now())
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  researchCard   ResearchCard    @relation(fields: [researchCardId], references: [id], onDelete: Cascade)
+  claim          Claim?          @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  document       Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunk          DocumentChunk   @relation(fields: [chunkId], references: [id], onDelete: Cascade)
+  retrievedChunk RetrievedChunk? @relation(fields: [retrievedChunkId], references: [id], onDelete: SetNull)
+
+  @@index([claimId])
+  @@index([researchCardId])
+}
+
+model ClaimComment {
+  id          String   @id @default(cuid())
+  workspaceId String
+  claimId     String
+  authorId    String
+  body        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  claim     Claim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([claimId, createdAt])
+}
+
+model ClaimStatusEvent {
+  id          String       @id @default(cuid())
+  workspaceId String
+  claimId     String
+  actorId     String
+  fromStatus  ClaimStatus?
+  toStatus    ClaimStatus
+  note        String?
+  createdAt   DateTime     @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  claim     Claim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  actor     User      @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([claimId, createdAt])
+}
+
+model SourceAuthority {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  type        String
+  pattern     String?
+  score       Float
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, type])
+}
+
+model ClaimInspectionCache {
+  id        String   @id @default(cuid())
+  claimId   String   @unique
+  payload   Json
+  updatedAt DateTime @updatedAt
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([updatedAt])
+}
